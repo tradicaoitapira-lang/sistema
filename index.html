@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle - Lanchonete</title>
+
+<style>
+body{margin:0;font-family:Arial;background:#111;color:#fff}
+.page{display:none;padding:20px}
+.active{display:block}
+input,select,button{padding:10px;margin:5px 0;width:100%}
+button{background:#7B1228;color:#fff;border:none;cursor:pointer}
+.card{background:#1a1a1a;padding:15px;border-radius:10px;margin-bottom:10px}
+.topbar{display:flex;justify-content:space-between;margin-bottom:20px}
+.item{display:flex;justify-content:space-between;align-items:center;margin:5px 0}
+.badge{padding:2px 8px;border-radius:10px;font-size:12px}
+.ok{background:green}
+.pend{background:orange}
+</style>
+
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login" class="page active">
+  <h2>Login</h2>
+  <input id="user" placeholder="Usuário">
+  <input id="pass" type="password" placeholder="Senha">
+  <button onclick="login()">Entrar</button>
+</div>
+
+<!-- SISTEMA -->
+<div id="app" class="page">
+  <div class="topbar">
+    <h3>Sistema Produção</h3>
+    <button onclick="logout()">Sair</button>
+  </div>
+
+  <select id="setorSelect" onchange="renderItens()">
+    <option value="chapa">Chapa</option>
+    <option value="cozinha">Cozinha</option>
+    <option value="estoque">Estoque</option>
+  </select>
+
+  <div id="itens"></div>
+
+  <button onclick="salvarLista()">Enviar Lista</button>
+
+  <hr>
+
+  <h3>Painel Administrativo</h3>
+  <div id="historico"></div>
+</div>
+
+<script>
+
+// ====== BANCO (LOCALSTORAGE) ======
+function getDB(){
+  return JSON.parse(localStorage.getItem("db")) || {
+    usuarios:[{user:"admin",pass:"123"}],
+    listas:[]
+  }
+}
+
+function saveDB(db){
+  localStorage.setItem("db", JSON.stringify(db))
+}
+
+// ====== LOGIN ======
+function login(){
+  const user = document.getElementById("user").value
+  const pass = document.getElementById("pass").value
+
+  const db = getDB()
+
+  const valid = db.usuarios.find(u=>u.user==user && u.pass==pass)
+
+  if(valid){
+    show("app")
+    renderItens()
+    renderHistorico()
+  }else{
+    alert("Login inválido")
+  }
+}
+
+function logout(){
+  show("login")
+}
+
+// ====== UI ======
+function show(id){
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"))
+  document.getElementById(id).classList.add("active")
+}
+
+// ====== ITENS POR SETOR ======
+const baseItens = {
+  chapa:[
+    "Hambúrguer","Bacon","Calabresa","Pernil"
+  ],
+  cozinha:[
+    "Frango","Cebola","Milho","Purê"
+  ],
+  estoque:[
+    "Pão","Ketchup","Maionese","Óleo"
+  ]
+}
+
+function renderItens(){
+  const setor = document.getElementById("setorSelect").value
+  const container = document.getElementById("itens")
+
+  container.innerHTML = ""
+
+  baseItens[setor].forEach(nome=>{
+    container.innerHTML += `
+      <div class="item">
+        <span>${nome}</span>
+        <input type="number" placeholder="Qtd" id="${nome}">
+        <input type="checkbox" id="stk-${nome}"> estoque
+      </div>
+    `
+  })
+}
+
+// ====== SALVAR LISTA ======
+function salvarLista(){
+  const setor = document.getElementById("setorSelect").value
+  const db = getDB()
+
+  const lista = {
+    data:new Date().toLocaleString(),
+    setor:setor,
+    itens:[]
+  }
+
+  baseItens[setor].forEach(nome=>{
+    const qtd = document.getElementById(nome).value
+    const estoque = document.getElementById("stk-"+nome).checked
+
+    if(qtd){
+      lista.itens.push({nome,qtd,estoque})
+    }
+  })
+
+  db.listas.push(lista)
+  saveDB(db)
+
+  alert("Lista salva")
+  renderHistorico()
+}
+
+// ====== HISTÓRICO ======
+function renderHistorico(){
+  const db = getDB()
+  const container = document.getElementById("historico")
+
+  container.innerHTML = ""
+
+  db.listas.slice().reverse().forEach(l=>{
+    let html = `<div class="card">
+      <strong>${l.setor}</strong> - ${l.data}<br>`
+
+    l.itens.forEach(i=>{
+      html += `
+        <div>
+          ${i.nome} - ${i.qtd}
+          <span class="badge ${i.estoque?'ok':'pend'}">
+            ${i.estoque?'OK':'FALTA'}
+          </span>
+        </div>
+      `
+    })
+
+    html += "</div>"
+
+    container.innerHTML += html
+  })
+}
+
+</script>
+
+</body>
+</html>
